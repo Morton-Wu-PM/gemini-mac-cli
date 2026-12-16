@@ -16,11 +16,13 @@ Antigravity → 本机网关 → gemini-mac-cli → Gemini Mac → Google
 
 ## 快速开始
 
-只想在 Antigravity 里使用 Gemini？下载上面的 ZIP 即可，内置 CLI 和 Node.js，无需打开终端、安装 Git 或编译代码。
+下载上面的 ZIP 即可，内置 CLI 和 Node.js，无需输入命令、安装 Git 或编译代码。
 
 1. **准备客户端。** 安装 [Gemini Mac](https://gemini.google/desktop/) 和 [Antigravity 桌面版](https://antigravity.google/download)，将 Antigravity 放在「应用程序」。登录 Gemini，使用简体中文，保留一个空闲主窗口。可以按 ⌘H 隐藏。
-2. **打开启动器。** 解压 ZIP，把 **Gemini Mac CLI.app** 拖到「应用程序」后打开。点击「去授权」，在「系统设置 → 隐私与安全性 → 辅助功能」中允许 **Gemini Mac CLI** 控制桌面。回到启动器点「重新检查」，若仍未生效，退出并重开启动器。
-3. **点击「启动 Antigravity」。** 保持启动器运行，在新窗口选择[模型和思考等级](#选择模型和思考等级)，发送「只回复 OK」。收到回复后，再[试跑编程任务](#试跑一个可验证的编程任务)。退出独立 Antigravity 后，启动器会停止网关。
+2. **选择一种启动方式。** 解压 ZIP，把 **Gemini Mac CLI.app** 拖到「应用程序」后打开。
+   - **已信任并授权 macOS「终端」**　点「用终端启动」，保持弹出的终端窗口运行，可最小化。此模式无需给启动器单独授权。终端权限覆盖它运行的其他脚本，仅在已信任终端时使用。
+   - **只授权启动器**　点「去授权」，在「系统设置 → 隐私与安全性 → 辅助功能」中允许 **Gemini Mac CLI**。返回点「重新检查」，再点「启动 Antigravity」，保持启动器运行。
+3. **测试连接。** 在新窗口选择[模型和思考等级](#选择模型和思考等级)，发送「只回复 OK」。收到回复后，再[试跑编程任务](#试跑一个可验证的编程任务)。退出独立 Antigravity 后，网关会自动停止。
 
 > **首次打开**　应用采用本地签名，尚无 Apple Developer ID 签名和公证。若 macOS 拦截，请先核对下载来源和同版本 SHA256SUMS。仅在信任应用时，在「系统设置 → 隐私与安全性」中为该应用选择「仍要打开」。无需关闭系统安全检查。
 
@@ -221,6 +223,8 @@ tail -n 40 ~/.local/share/gemini-mac-cli/gateway.log
 - 已在 Apple Silicon Mac 的简体中文 Gemini 界面测试。界面结构、快捷键或版本变化可能影响自动化。此项目与 Google 无官方关联。
 
 ## 更新与卸载
+
+**升级后的权限**　用终端启动时，若终端权限仍有效，升级通常无需重新授权。直接启动时，[本地签名随构建改变](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)，macOS 可能保留旧开关但无法识别新版。遇到这种情况，退出启动器，在辅助功能列表中选中 Gemini Mac CLI，按「−」移除旧条目，再按「+」添加「应用程序」中的新版并开启权限。
 
 **启动器版**　先退出独立窗口和启动器。更新时下载新版替换旧应用，并重新检查辅助功能权限。卸载时移除启动器并撤销授权。替换或移除应用会保留独立数据目录。
 

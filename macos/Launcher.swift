@@ -26,6 +26,15 @@ final class Setup: ObservableObject {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt":true] as CFDictionary)
         workspace.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
+    func useTerminal() {
+        let script = contents.appendingPathComponent("Resources/Terminal.command")
+        let terminal = URL(fileURLWithPath:"/System/Applications/Utilities/Terminal.app")
+        workspace.open([script],withApplicationAt:terminal,configuration:NSWorkspace.OpenConfiguration()) { _, error in
+            DispatchQueue.main.async {
+                self.message = error == nil ? "请查看终端窗口。终端模式下可关闭本启动器。" : "未能打开终端，请检查应用是否完整。"
+            }
+        }
+    }
     func openGemini() {
         if let url = workspace.urlForApplication(withBundleIdentifier:"com.google.GeminiMacOS") {
             workspace.open(url)
@@ -144,7 +153,7 @@ struct Panel: View {
             HStack(spacing:14){
                 Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:58,height:58)
                 VStack(alignment:.leading,spacing:5){
-                    Text("Gemini Mac CLI").font(.title.bold())
+                    Text("Gemini Mac CLI " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).font(.title.bold())
                     Text("用已登录的 Gemini 启动独立 Antigravity 窗口").foregroundStyle(.secondary)
                 }
             }
@@ -158,7 +167,12 @@ struct Panel: View {
             }
             Text("使用简体中文 Gemini，保留空闲的主窗口，可按 ⌘H 隐藏。对话、代码和命令输出可能发送给 Google，请勿输入密钥。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-            Text(setup.message.isEmpty ? "授权后若状态未更新，请退出并重新打开启动器。" : setup.message)
+            HStack {
+                Button("用终端启动"){setup.useTerminal()}.disabled(setup.busy || setup.online || !setup.gemini || !setup.installed)
+                Text("仅在已信任终端时使用。此模式依赖终端的辅助功能权限，升级本应用通常无需重新授权。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            }
+            Text(setup.message.isEmpty ? (setup.trusted ? "直接启动时请保持此窗口打开。" : "若升级后开关已开但仍未授权，请从辅助功能列表移除旧条目，再添加当前应用。") : setup.message)
                 .font(.callout).frame(height:40,alignment:.topLeading)
             HStack {
                 Button("重新检查"){setup.refresh()}

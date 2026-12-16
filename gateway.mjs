@@ -14,7 +14,8 @@ process.umask(0o077)
 const base=homedir()+'/.local/share/gemini-mac-cli'
 const config=base+'/.gemini/config/config.json'
 fs.mkdirSync(base+'/.gemini/config',{recursive:true})
-const packaged=process.argv.includes('--desktop')
+const terminal=process.argv.includes('--terminal')
+const packaged=terminal || process.argv.includes('--desktop')
 const executable=packaged
   ? fileURLToPath(new URL('../Helpers/gemini-mac-cli',import.meta.url))
   : homedir()+'/.local/bin/gemini-mac-cli'
@@ -89,7 +90,7 @@ const driver=(args,parsed,scope,signal)=>({async runPrompt(_,{onDelta}={}){
   return {text,transport:'mac'}
 }})
 let busy=false
-http.createServer(async(req,res)=>{
+const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost')
   const reply=(status,obj)=>res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(obj))
   if(req.headers['x-goog-api-key']!==apiKey && req.headers.authorization!=='Bearer '+apiKey && url.searchParams.get('key')!==apiKey)return reply(401,{error:'unauthorized'})
@@ -136,10 +137,23 @@ http.createServer(async(req,res)=>{
   settings.models={...settings.models,defaultModelId,list}
   fs.writeFileSync(config+'.tmp',JSON.stringify(settings),{mode:0o600})
   fs.renameSync(config+'.tmp',config)
-  if(packaged){
+  if(terminal){
+    const file=fs.openSync(base+'/app.log','a',0o600)
+    const desktop=spawn('/Applications/Antigravity.app/Contents/MacOS/Antigravity',
+      ['--user-data-dir='+base+'/data'],{env:{...process.env,HOME:base},stdio:['ignore',file,file]})
+    fs.closeSync(file)
+    desktop.once('error',()=>{console.error('请确认 Antigravity 已安装在应用程序目录。');process.exit(1)})
+    desktop.once('spawn',()=>console.log('本机网关已启动，端口',port))
+    desktop.once('exit',code=>process.exit(code??1))
+  }else if(packaged){
     // The desktop launcher owns this process. Never reuse a foreign port.
     process.stdin.resume()
     process.stdin.on('end',()=>process.exit(0))
     process.stdout.write('READY\n')
   }else console.log('Ready',port)
+})
+
+server.on('error',err=>{
+  console.error(err.code==='EADDRINUSE'?'端口 14339 已被占用，请先退出旧网关。':err.message)
+  process.exit(1)
 })

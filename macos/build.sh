@@ -27,6 +27,7 @@ cp ".build/$runtime/LICENSE" "$res/Node-LICENSE.txt"
 cp node_modules/gemini-mcp-bridge/LICENSE "$dep/"
 cp node_modules/gemini-mcp-bridge/page/icon.png "$dep/page/"
 cp node_modules/gemini-mcp-bridge/lib/{genai,translator,tool-bridge,constants}.mjs "$dep/lib/"
+cp macos/Terminal.command "$res/"
 cp gateway.mjs models.mjs prompt.mjs session.mjs "$res/"
 cat > "$root/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
