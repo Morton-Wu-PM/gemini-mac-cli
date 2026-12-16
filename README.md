@@ -1,5 +1,7 @@
 # Gemini Mac CLI
 
+[English quick start](README.en.md) · [项目主页](https://morton-wu-pm.github.io/gemini-mac-cli/)
+
 **[下载 Mac 安装包](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest/download/Gemini-Mac-CLI-arm64.zip)** · [v1.2.0 发布说明和校验文件](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/tag/v1.2.0) · Apple Silicon · macOS 15+
 
 在 **Antigravity** 里用已登录的 **Gemini Mac** 提问、追问和编程。也可以在终端直接提问，或通过管道输入代码。安装包内置 CLI 和 Node.js，无需安装开发工具、浏览器插件或填写 API Key。

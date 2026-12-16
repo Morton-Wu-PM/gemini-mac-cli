@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemini Mac CLI · 在 Antigravity 和终端使用 Gemini Mac</title>
+<meta name="description" content="用已登录的 Gemini Mac 继续 Antigravity 原项目与历史对话。在终端提问，切换模型和思考等级，无需 Google API Key。">
+<link rel="canonical" href="https://morton-wu-pm.github.io/gemini-mac-cli/">
+<link rel="icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gemini Mac CLI · 把 Gemini Mac 接入 Antigravity 和终端">
+<meta property="og:description" content="沿用已有项目和历史，支持多轮追问与编程任务。适用于 Apple Silicon Mac。">
+<meta property="og:image" content="https://morton-wu-pm.github.io/gemini-mac-cli/share.png">
+<meta property="og:url" content="https://morton-wu-pm.github.io/gemini-mac-cli/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 10%,#163772,transparent 58%),#081129;color:#f4f7ff;font:17px/1.75 system-ui,sans-serif}main{width:min(1050px,90%);margin:auto}header,nav,section{display:flex;align-items:center;gap:18px}header{padding:24px 0;border-bottom:1px solid #ffffff24;font-weight:650}header a:first-of-type{margin-left:auto}a{color:#7ff7da;text-underline-offset:5px}header a{text-decoration:none}h1{font-size:clamp(34px,5vw,60px);letter-spacing:-.035em;line-height:1.22;margin:20px 0}strong,small{color:#7ff7da}p,footer{color:#c5d3ec}section{padding:8vh 0;gap:5%}section>div{flex:1;min-width:0}nav{flex-wrap:wrap;margin:32px 0 12px}.cta{background:#7ff7da;color:#081129;font-weight:700;border-radius:10px;padding:12px 22px;text-decoration:none}.shell{border:1px solid #ffffff38;border-radius:18px;background:#060d20;box-shadow:0 35px 60px #02061666;padding:24px;font:15px/1.8 Menlo,monospace;overflow-wrap:anywhere}.shell div{border-bottom:1px solid #283146;padding-bottom:16px;color:#afbfda}.shell i{letter-spacing:5px;color:#74e7ce}article{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;border-block:1px solid #ffffff24;padding:30px 0}h2{font-size:20px;margin:0}footer{font-size:14px;padding:24px 0 46px}a:hover{text-decoration:underline}@media(max-width:790px){section,article{display:block}header{font-size:14px;gap:8px}header img{width:35px}section{padding:35px 0}.shell{margin-top:34px;font-size:13px;padding:16px}article div+div{margin-top:28px}}
+</style>
+<main>
+<header><img width="48" src="icon.png" alt="">Gemini Mac CLI<a href="https://github.com/Morton-Wu-PM/gemini-mac-cli/blob/main/README.en.md">English</a><a href="https://github.com/Morton-Wu-PM/gemini-mac-cli">GitHub ↗</a></header>
+<section><div><small>Apple Silicon　/　macOS 15+</small>
+<h1>在 Antigravity 里<br>用 <strong>Gemini Mac</strong></h1>
+<p>打开原来的项目，接着上次的对话写代码。也可以在终端把问题和代码一起交给已登录的 Gemini。无需 Google API Key。</p>
+<nav><a class="cta" href="https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest/download/Gemini-Mac-CLI-arm64.zip">↓ 下载 Mac 版</a><a href="https://github.com/Morton-Wu-PM/gemini-mac-cli#快速开始">安装与授权 →</a></nav>
+</div>
+<div class="shell"><div><i>●●●</i>　终端示例</div>
+<p><strong>❯</strong> gemini-mac-cli --profile neon high '只回复 12 乘以 23 的结果'</p>276
+<p><strong>❯</strong> { echo '找出潜在的边界问题'; cat cart.mjs; } | gemini-mac-cli</p>
+<strong>❯ ▌</strong></div></section>
+<article>
+<div><h2>01　准备 Gemini</h2><p>登录简体中文 Gemini Mac，保留空闲主窗口。可用 ⌘H 隐藏。原窗口模式需要给终端辅助功能权限。</p></div>
+<div><h2>02　沿用原项目</h2><p>保存工作，在启动器选「原窗口 → Gemini Mac（终端）」，确认重启。保留终端窗口，先在空白对话中测试。</p></div>
+<div><h2>03　切换模型</h2><p>在输入框下方选择模型和思考等级。本次启动的模型请求统一走 Gemini Mac。点「恢复默认渠道」即可重启切回。</p></div>
+</article>
+<footer>非官方工具，采用本地签名，未经 Apple 公证。项目上下文可能发送给 Google，请勿输入密钥。额度扣减由 Google 决定。<p><a href="https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest">版本与校验文件</a>　<a href="https://github.com/Morton-Wu-PM/gemini-mac-cli#试跑一个可验证的编程任务">编程示例</a>　<a href="https://github.com/Morton-Wu-PM/gemini-mac-cli/issues">反馈问题</a></p></footer>
+</main></html>
