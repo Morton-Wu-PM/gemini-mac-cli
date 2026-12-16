@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+.build/
+.swiftpm/
+*.dSYM/
+*.log
+.env
+.env.*
+!.env.example
+.gemini/
+config.json
+/gemini-mac-cli
+/main
