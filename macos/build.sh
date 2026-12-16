@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ "$(uname -m)" == arm64 ]] || { echo "Build on an Apple Silicon Mac"; exit 1; }
-version=1.1.0
+version=1.2.0
 runtime=node-v24.24.0-darwin-arm64
 mkdir -p .build
 if [[ ! -f .build/node.tgz ]]; then
@@ -27,7 +27,7 @@ cp ".build/$runtime/LICENSE" "$res/Node-LICENSE.txt"
 cp node_modules/gemini-mcp-bridge/LICENSE "$dep/"
 cp node_modules/gemini-mcp-bridge/page/icon.png "$dep/page/"
 cp node_modules/gemini-mcp-bridge/lib/{genai,translator,tool-bridge,constants}.mjs "$dep/lib/"
-cp macos/Terminal.command "$res/"
+cp macos/Original.command macos/Terminal.command "$res/"
 cp gateway.mjs models.mjs prompt.mjs session.mjs "$res/"
 cat > "$root/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -38,7 +38,7 @@ cat > "$root/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>io.github.morton-wu-pm.gemini-mac-cli</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

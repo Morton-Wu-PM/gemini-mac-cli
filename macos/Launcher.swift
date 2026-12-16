@@ -26,8 +26,40 @@ final class Setup: ObservableObject {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt":true] as CFDictionary)
         workspace.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
-    func useTerminal() {
-        let script = contents.appendingPathComponent("Resources/Terminal.command")
+    func switchOriginal(geminiMac: Bool) {
+        let apps = NSRunningApplication.runningApplications(withBundleIdentifier:"com.google.antigravity")
+        guard apps.count <= 1 else {
+            message = "有多个 Antigravity 窗口正在运行，请先分别退出。"
+            return
+        }
+        if let app = apps.first {
+            let alert = NSAlert()
+            alert.messageText = "退出并重新打开 Antigravity？"
+            alert.informativeText = "请先保存工作并等待任务结束。若 Antigravity 弹出退出确认，请选择 Quit。"
+            alert.addButton(withTitle:"继续")
+            alert.addButton(withTitle:"取消")
+            guard alert.runModal() == .alertFirstButtonReturn else {return}
+            guard app.terminate() else {message = "请先用 ⌘Q 退出 Antigravity。"; return}
+        }
+        busy = true
+        message = "正在等待原进程退出…"
+        Task {
+            defer {busy = false}
+            for _ in 0..<120 {
+                if apps.first?.isTerminated ?? true {
+                    if geminiMac {useTerminal(original:true)}
+                    else {
+                        message = workspace.open(desktop.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()) ? "已请求按默认配置打开 Antigravity。" : "无法打开 Antigravity。"
+                    }
+                    return
+                }
+                try? await Task.sleep(nanoseconds:250_000_000)
+            }
+            message = "未完成退出，渠道未切换。请用 ⌘Q 退出后重试。"
+        }
+    }
+    func useTerminal(original: Bool = false) {
+        let script = contents.appendingPathComponent(original ? "Resources/Original.command" : "Resources/Terminal.command")
         let terminal = URL(fileURLWithPath:"/System/Applications/Utilities/Terminal.app")
         workspace.open([script],withApplicationAt:terminal,configuration:NSWorkspace.OpenConfiguration()) { _, error in
             DispatchQueue.main.async {
@@ -154,7 +186,7 @@ struct Panel: View {
                 Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:58,height:58)
                 VStack(alignment:.leading,spacing:5){
                     Text("Gemini Mac CLI " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).font(.title.bold())
-                    Text("用已登录的 Gemini 启动独立 Antigravity 窗口").foregroundStyle(.secondary)
+                    Text("选择 Antigravity 的窗口和模型渠道").foregroundStyle(.secondary)
                 }
             }
             Divider()
@@ -167,8 +199,19 @@ struct Panel: View {
             }
             Text("使用简体中文 Gemini，保留空闲的主窗口，可按 ⌘H 隐藏。对话、代码和命令输出可能发送给 Google，请勿输入密钥。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            GroupBox("原窗口 · 沿用项目和历史，切换时重启") {
+                VStack(alignment:.leading,spacing:6) {
+                    HStack {
+                        Button("Gemini Mac（终端）"){setup.switchOriginal(geminiMac:true)}
+                            .disabled(!setup.gemini).buttonStyle(.borderedProminent)
+                        Button("恢复默认渠道"){setup.switchOriginal(geminiMac:false)}
+                    }
+                    Text("Gemini Mac 模式下所有模型都走本机网关。请保留终端窗口，直接重开 Antigravity 可恢复默认渠道。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                }.padding(4)
+            }.disabled(setup.busy || setup.online || !setup.installed)
             HStack {
-                Button("用终端启动"){setup.useTerminal()}.disabled(setup.busy || setup.online || !setup.gemini || !setup.installed)
+                Button("独立窗口（终端）"){setup.useTerminal()}.disabled(setup.busy || setup.online || !setup.gemini || !setup.installed)
                 Text("仅在已信任终端时使用。此模式依赖终端的辅助功能权限，升级本应用通常无需重新授权。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }
@@ -179,8 +222,8 @@ struct Panel: View {
                 Button("使用说明"){setup.workspace.open(URL(string:"https://github.com/Morton-Wu-PM/gemini-mac-cli#readme")!)}
                 Spacer()
                 if setup.busy {ProgressView().controlSize(.small)}
-                Button(setup.online ? "网关运行中" : "启动 Antigravity"){setup.start()}
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                Button(setup.online ? "网关运行中" : "独立窗口"){setup.start()}
+
                     .disabled(setup.busy || setup.online || !setup.trusted || !setup.gemini || !setup.installed)
             }
         }.padding(26).frame(width:494)

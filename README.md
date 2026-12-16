@@ -2,7 +2,7 @@
 
 **[下载 Mac 启动器 ↓](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest/download/Gemini-Mac-CLI-arm64.zip)**　Apple Silicon · macOS 15+ · [版本与校验文件](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest)
 
-在终端调用已登录的 **Gemini Mac 客户端**，或把它接到独立的 **Antigravity 桌面窗口**。支持后台提问、管道输入、模型与思考等级切换，以及由 Antigravity 执行的文件读写和终端命令。
+在终端调用已登录的 **Gemini Mac 客户端**，或把它接到 **Antigravity 原窗口或独立窗口**。支持后台提问、管道输入、模型与思考等级切换，以及由 Antigravity 执行的文件读写和终端命令。
 
 ```text
 终端 ────────────────────────────┐
@@ -14,14 +14,22 @@ Antigravity → 本机网关 → gemini-mac-cli → Gemini Mac → Google
 
 > **隐私与权限**　提示、历史对话、读到的代码和命令输出可能发给 Google。临时对话也会发送数据。请勿提交密钥、个人信息或未经授权的代码。首次试用建议使用示例项目，并保留 Antigravity 的 **Request Review**。
 
+## 使用已有的 Antigravity 项目和历史（启动器 1.2.0 起）
+
+1. 登录 Gemini Mac 并保留空闲主窗口。原窗口模式需要 macOS「终端」已有辅助功能权限。先保存工作，等 Antigravity 当前任务完成。
+2. 打开 Gemini Mac CLI，在「原窗口」点 **Gemini Mac（终端）**，确认重启。若 Antigravity 另行询问，选择 Quit。保留终端窗口，看到「Antigravity 已连接 Gemini Mac 网关」后再提问。
+3. 点 **恢复默认渠道**，或用 ⌘Q 完全退出后直接打开 Antigravity，可恢复原来的模型菜单。若有多个实例，请先分别退出。
+
+原窗口使用原有的项目、会话和权限设置。继续旧会话时，相关上下文可能发送给 Gemini Mac。当前进程的模型请求统一走本机网关，不能在同一下拉菜单里按模型切换官方和本机渠道。网关仅监听回环地址，每次启动随机分配端口和密钥，通过进程环境传入，不写入原有配置。此方式在 Antigravity 2.41.1 上测试，客户端升级可能影响兼容性。希望与日常工作分开时，可继续使用下方的独立窗口。
+
 ## 快速开始
 
 下载上面的 ZIP 即可，内置 CLI 和 Node.js，无需输入命令、安装 Git 或编译代码。
 
 1. **准备客户端。** 安装 [Gemini Mac](https://gemini.google/desktop/) 和 [Antigravity 桌面版](https://antigravity.google/download)，将 Antigravity 放在「应用程序」。登录 Gemini，使用简体中文，保留一个空闲主窗口。可以按 ⌘H 隐藏。
 2. **选择一种启动方式。** 解压 ZIP，把 **Gemini Mac CLI.app** 拖到「应用程序」后打开。
-   - **已信任并授权 macOS「终端」**　点「用终端启动」，保持弹出的终端窗口运行，可最小化。此模式无需给启动器单独授权。终端权限覆盖它运行的其他脚本，仅在已信任终端时使用。
-   - **只授权启动器**　点「去授权」，在「系统设置 → 隐私与安全性 → 辅助功能」中允许 **Gemini Mac CLI**。返回点「重新检查」，再点「启动 Antigravity」，保持启动器运行。
+   - **已信任并授权 macOS「终端」**　点「独立窗口（终端）」（旧版为「用终端启动」），保持弹出的终端窗口运行，可最小化。此模式无需给启动器单独授权。终端权限覆盖它运行的其他脚本，仅在已信任终端时使用。
+   - **只授权启动器**　点「去授权」，在「系统设置 → 隐私与安全性 → 辅助功能」中允许 **Gemini Mac CLI**。返回点「重新检查」，再点「独立窗口」（旧版为「启动 Antigravity」），保持启动器运行。
 3. **测试连接。** 在新窗口选择[模型和思考等级](#选择模型和思考等级)，发送「只回复 OK」。收到回复后，再[试跑编程任务](#试跑一个可验证的编程任务)。退出独立 Antigravity 后，网关会自动停止。
 
 > **首次打开**　应用采用本地签名，尚无 Apple Developer ID 签名和公证。若 macOS 拦截，请先核对下载来源和同版本 SHA256SUMS。仅在信任应用时，在「系统设置 → 隐私与安全性」中为该应用选择「仍要打开」。无需关闭系统安全检查。

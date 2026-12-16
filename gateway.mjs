@@ -15,12 +15,14 @@ const base=homedir()+'/.local/share/gemini-mac-cli'
 const config=base+'/.gemini/config/config.json'
 fs.mkdirSync(base+'/.gemini/config',{recursive:true})
 const terminal=process.argv.includes('--terminal')
+const original=process.argv.includes('--original')
+if(original && !terminal)throw Error('--original requires --terminal')
 const packaged=terminal || process.argv.includes('--desktop')
 const executable=packaged
   ? fileURLToPath(new URL('../Helpers/gemini-mac-cli',import.meta.url))
   : homedir()+'/.local/bin/gemini-mac-cli'
-const port=14339
-const apiKey=fs.existsSync(config)?JSON.parse(fs.readFileSync(config)).gateway.apiKey:randomBytes(32).toString('hex')
+const port=original?0:14339
+const apiKey=!original && fs.existsSync(config)?JSON.parse(fs.readFileSync(config)).gateway.apiKey:randomBytes(32).toString('hex')
 if(!apiKey)throw Error('Missing key')
 const log=packaged?console.error:console.log
 let active=null
@@ -94,7 +96,10 @@ const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost')
   const reply=(status,obj)=>res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(obj))
   if(req.headers['x-goog-api-key']!==apiKey && req.headers.authorization!=='Bearer '+apiKey && url.searchParams.get('key')!==apiKey)return reply(401,{error:'unauthorized'})
-  if(req.method==='GET'&&url.pathname.endsWith('/models'))return reply(200,{models:list.map(({modelId,displayName})=>({name:'models/'+modelId,displayName}))})
+  if(req.method==='GET'&&url.pathname.endsWith('/models')){
+    if(original)log('Antigravity 已连接 Gemini Mac 网关')
+    return reply(200,{models:list.map(({modelId,displayName})=>({name:'models/'+modelId,displayName}))})
+  }
   const match=url.pathname.match(GENAI_PATH)
   if(!match||req.method!=='POST')return reply(404,{error:'unsupported route'})
   let locked=false
@@ -128,22 +133,31 @@ const server=http.createServer(async(req,res)=>{
     else res.end()
   }finally{if(locked)busy=false}
 }).listen(port,'127.0.0.1',()=>{
-  const settings=fs.existsSync(config)?JSON.parse(fs.readFileSync(config)):{
-    gateway:{enabled:true,url:'http://127.0.0.1:'+port,apiKey,wireProtocol:'genai'}
+  if(!original){
+    const settings=fs.existsSync(config)?JSON.parse(fs.readFileSync(config)):{
+      gateway:{enabled:true,url:'http://127.0.0.1:'+port,apiKey,wireProtocol:'genai'}
+    }
+    const current=settings.models?.defaultModelId
+    const defaultModelId=list.some(m=>m.modelId===current)?current:
+      current==='gemini-4-neon'?'gemini-4-neon-high':'gemini-4-hydrogen-medium'
+    settings.models={...settings.models,defaultModelId,list}
+    fs.writeFileSync(config+'.tmp',JSON.stringify(settings),{mode:0o600})
+    fs.renameSync(config+'.tmp',config)
   }
-  const current=settings.models?.defaultModelId
-  const defaultModelId=list.some(m=>m.modelId===current)?current:
-    current==='gemini-4-neon'?'gemini-4-neon-high':'gemini-4-hydrogen-medium'
-  settings.models={...settings.models,defaultModelId,list}
-  fs.writeFileSync(config+'.tmp',JSON.stringify(settings),{mode:0o600})
-  fs.renameSync(config+'.tmp',config)
   if(terminal){
     const file=fs.openSync(base+'/app.log','a',0o600)
+    const boundPort=server.address().port
+    // Only the child receives this one-time gateway. Keep its normal profile.
+    const env=original?{...process.env,
+      AGY_LLM_GATEWAY_URL:'http://127.0.0.1:'+boundPort,
+      AGY_LLM_GATEWAY_API_KEY:apiKey,
+      AGY_LLM_GATEWAY_WIRE_PROTOCOL:'genai'
+    }:{...process.env,HOME:base}
     const desktop=spawn('/Applications/Antigravity.app/Contents/MacOS/Antigravity',
-      ['--user-data-dir='+base+'/data'],{env:{...process.env,HOME:base},stdio:['ignore',file,file]})
+      original?[]:['--user-data-dir='+base+'/data'],{env,stdio:['ignore',file,file]})
     fs.closeSync(file)
     desktop.once('error',()=>{console.error('请确认 Antigravity 已安装在应用程序目录。');process.exit(1)})
-    desktop.once('spawn',()=>console.log('本机网关已启动，端口',port))
+    desktop.once('spawn',()=>console.log('本机网关已启动，端口',boundPort))
     desktop.once('exit',code=>process.exit(code??1))
   }else if(packaged){
     // The desktop launcher owns this process. Never reuse a foreign port.
