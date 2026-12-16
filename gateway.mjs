@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
 import {homedir} from 'node:os'
 import fs from 'node:fs'
+import {fileURLToPath} from 'node:url'
 import {parseGenaiRequest,GENAI_PATH} from './node_modules/gemini-mcp-bridge/lib/genai.mjs'
 import {executeProtocolRequest} from './node_modules/gemini-mcp-bridge/lib/translator.mjs'
 import {pack,localTitle} from './prompt.mjs'
@@ -11,26 +12,31 @@ process.umask(0o077)
 const base=homedir()+'/.local/share/gemini-mac-cli'
 const config=base+'/.gemini/config/config.json'
 fs.mkdirSync(base+'/.gemini/config',{recursive:true})
+const packaged=process.argv.includes('--desktop')
+const executable=packaged
+  ? fileURLToPath(new URL('../Helpers/gemini-mac-cli',import.meta.url))
+  : homedir()+'/.local/bin/gemini-mac-cli'
 const port=14339
 const apiKey=fs.existsSync(config)?JSON.parse(fs.readFileSync(config)).gateway.apiKey:randomBytes(32).toString('hex')
 if(!apiKey)throw Error('Missing key')
+const log=packaged?console.error:console.log
 const driver=(args,parsed)=>({runPrompt(){
   const prompt=pack(parsed)
-  console.log('stats',parsed.turns.length,parsed.system.length,parsed.tools.length)
-  console.log('tool events',parsed.turns.filter(t=>t.role==='tool').length,parsed.tools.map(t=>t.name).filter(n=>/^(read_file|edit_file|run_command|execute_command|write_file|command_status|run_terminal_command)$/.test(n)).join(','))
+  log('stats',parsed.turns.length,parsed.system.length,parsed.tools.length)
+  log('tool events',parsed.turns.filter(t=>t.role==='tool').length,parsed.tools.map(t=>t.name).filter(n=>/^(read_file|edit_file|run_command|execute_command|write_file|command_status|run_terminal_command)$/.test(n)).join(','))
   const started=Date.now()
-  console.log('Gemini Mac input bytes',Buffer.byteLength(prompt))
+  log('Gemini Mac input bytes',Buffer.byteLength(prompt))
   return new Promise((resolve,reject)=>{
-    const child=spawn(homedir()+'/.local/bin/gemini-mac-cli',args,{timeout:165000})
+    const child=spawn(executable,args,{timeout:165000})
     let result=''
     child.stdout.setEncoding('utf8').on('data',d=>result+=d)
     child.stderr.pipe(process.stderr,{end:false})
     child.stdin.on('error',()=>{})
     child.on('error',reject)
     child.on('close',code=>{
-      console.log('Mac exit',code,'ms',Date.now()-started,'output bytes',Buffer.byteLength(result))
+      log('Mac exit',code,'ms',Date.now()-started,'output bytes',Buffer.byteLength(result))
       if(code!==0)return reject(Error('Gemini Mac CLI failed'))
-      console.log('calls',Array.from(result.matchAll(/<client_tool_call [^>]*name="([a-z_]+)"/g),m=>m[1]).join(',')||'-')
+      log('calls',Array.from(result.matchAll(/<client_tool_call [^>]*name="([a-z_]+)"/g),m=>m[1]).join(',')||'-')
       resolve({text:result.trim(),transport:'mac'})
     })
     child.stdin.end(prompt)
@@ -78,5 +84,10 @@ http.createServer(async(req,res)=>{
   settings.models={...settings.models,defaultModelId,list}
   fs.writeFileSync(config+'.tmp',JSON.stringify(settings),{mode:0o600})
   fs.renameSync(config+'.tmp',config)
-  console.log('Ready',port)
+  if(packaged){
+    // The desktop launcher owns this process. Never reuse a foreign port.
+    process.stdin.resume()
+    process.stdin.on('end',()=>process.exit(0))
+    process.stdout.write('READY\n')
+  }else console.log('Ready',port)
 })

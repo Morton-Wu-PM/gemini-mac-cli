@@ -1,5 +1,7 @@
 # gemini-mac-cli
 
+**[下载 Mac 启动器 ↓](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest/download/Gemini-Mac-CLI-arm64.zip)**　Apple Silicon · macOS 15+ · [版本与校验文件](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest)
+
 在终端调用已登录的 **Gemini Mac 客户端**，或把它接到独立的 **Antigravity 桌面窗口**。支持后台提问、管道输入、模型与思考等级切换，以及由 Antigravity 执行的文件读写和终端命令。
 
 ```text
@@ -12,9 +14,21 @@ Antigravity → 本机网关 → gemini-mac-cli → Gemini Mac → Google
 
 > **隐私与权限**　提示、历史对话、读到的代码和命令输出可能发给 Google。临时对话也会发送数据。请勿提交密钥、个人信息或未经授权的代码。首次试用建议使用示例项目，并保留 Antigravity 的 **Request Review**。
 
-[安装](#安装) · [首次配置](#首次配置) · [命令行用法](#命令行用法) · [接入 Antigravity](#接入-antigravity) · [故障排查](#故障排查) · [更新与卸载](#更新与卸载)
+## 快速开始
 
-## 安装
+只想在 Antigravity 里使用 Gemini？下载上面的 ZIP 即可，内置 CLI 和 Node.js，无需打开终端、安装 Git 或编译代码。
+
+1. **准备客户端。** 安装 [Gemini Mac](https://gemini.google/desktop/) 和 [Antigravity 桌面版](https://antigravity.google/download)，将 Antigravity 放在「应用程序」。登录 Gemini，使用简体中文，保留一个空闲主窗口。可以按 ⌘H 隐藏。
+2. **打开启动器。** 解压 ZIP，把 **Gemini Mac CLI.app** 拖到「应用程序」后打开。点击「去授权」，在「系统设置 → 隐私与安全性 → 辅助功能」中允许 **Gemini Mac CLI** 控制桌面。回到启动器点「重新检查」，若仍未生效，退出并重开启动器。
+3. **点击「启动 Antigravity」。** 保持启动器运行，在新窗口选择[模型和思考等级](#选择模型和思考等级)，发送「只回复 OK」。收到回复后，再[试跑编程任务](#试跑一个可验证的编程任务)。退出独立 Antigravity 后，启动器会停止网关。
+
+> **首次打开**　应用采用本地签名，尚无 Apple Developer ID 签名和公证。若 macOS 拦截，请先核对下载来源和同版本 SHA256SUMS。仅在信任应用时，在「系统设置 → 隐私与安全性」中为该应用选择「仍要打开」。无需关闭系统安全检查。
+
+**从源码版切换**　先退出旧版网关，避免占用 14339 端口。两种方式共用 `~/.local/share/gemini-mac-cli` 下的独立配置和数据。启动器不会把命令装进 PATH。需要终端命令的用户再按下文安装。
+
+[源码安装](#源码安装) · [首次配置](#首次配置) · [命令行用法](#命令行用法) · [接入 Antigravity](#接入-antigravity) · [故障排查](#故障排查) · [更新与卸载](#更新与卸载)
+
+## 源码安装
 
 | 组件 | 要求 |
 | --- | --- |
@@ -51,7 +65,13 @@ node --test *.test.mjs
 
 测试覆盖模型映射、对话组装和工具调用协议，不会向 Gemini 发送消息。网关复用了 [gemini-mcp-bridge](https://github.com/DaBinBinah/gemini-mcp-bridge) 的协议转换模块，无需单独安装浏览器桥接服务。
 
+### 从源码构建启动器（可选）
+
+在 Apple Silicon Mac 上准备好上述开发工具后，在仓库根目录运行 `./macos/build.sh`。脚本下载并校验 Node.js 24.24.0，安装锁定的依赖、运行测试、编译和本地签名，输出 `.build/Gemini-Mac-CLI-arm64.zip` 和 `.build/SHA256SUMS`。
+
 ## 首次配置
+
+以下步骤供终端用户使用。启动器用户按[快速开始](#快速开始)授权即可。
 
 1. 打开 Gemini Mac，完成 Google 登录，确认可以手动提问。保留一个空闲的主窗口，先保存输入框中的草稿。
 2. 在 **系统设置 → 隐私与安全性 → 辅助功能** 中，允许实际运行命令的应用，例如「终端」或 iTerm。若系统另行列出 CLI，请按提示检查对应条目。辅助功能权限可控制桌面应用，请只授权你信任的程序。
@@ -194,7 +214,9 @@ tail -n 40 ~/.local/share/gemini-mac-cli/gateway.log
 
 ## 更新与卸载
 
-先退出由本项目启动的独立窗口和网关。更新时在仓库根目录执行：
+**启动器版**　先退出独立窗口和启动器。更新时下载新版替换旧应用，并重新检查辅助功能权限。卸载时移除启动器并撤销授权。替换或移除应用会保留独立数据目录。
+
+**源码版**　先退出由本项目启动的独立窗口和网关。更新时在仓库根目录执行以下命令。
 
 ```sh
 git pull --ff-only
