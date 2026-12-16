@@ -1,42 +1,206 @@
 # gemini-mac-cli
 
-在 macOS 上使用已登录的 Gemini 主窗口。运行方需要辅助功能权限。启动 Antigravity 时不会主动打开 Gemini。首次请求时若 Gemini 未运行，会尝试用 macOS 的后台隐藏方式启动。已运行时保持原有可见性，使用发往 Gemini 进程的快捷键创建临时对话和切换档位，不激活窗口。可以用 ⌘H 隐藏 Gemini，请保留主窗口且不要在请求中操作它。临时对话仍会发送到 Google。不要输入密钥或未经授权的代码。
+在终端调用已登录的 **Gemini Mac 客户端**，或把它接到独立的 **Antigravity 桌面窗口**。支持后台提问、管道输入、模型与思考等级切换，以及由 Antigravity 执行的文件读写和终端命令。
+
+```text
+终端 ────────────────────────────┐
+                                ↓
+Antigravity → 本机网关 → gemini-mac-cli → Gemini Mac → Google
+```
+
+这是非官方的 macOS 自动化工具。无需 Chrome、Magpie 或 Google API Key。Gemini 进程仍需运行，可以隐藏窗口。请求使用当前登录的 Gemini 账号，本工具无法转移、查询或保证会员额度的扣减方式。
+
+> **隐私与权限**　提示、历史对话、读到的代码和命令输出可能发给 Google。临时对话也会发送数据。请勿提交密钥、个人信息或未经授权的代码。首次试用建议使用示例项目，并保留 Antigravity 的 **Request Review**。
+
+[安装](#安装) · [首次配置](#首次配置) · [命令行用法](#命令行用法) · [接入 Antigravity](#接入-antigravity) · [故障排查](#故障排查) · [更新与卸载](#更新与卸载)
+
+## 安装
+
+| 组件 | 要求 |
+| --- | --- |
+| macOS + Gemini Mac | 安装并登录 Gemini 桌面应用，使用简体中文界面。其他语言的控件名称可能无法识别 |
+| Git 和 Swift 编译器 | 安装 Xcode 或 Xcode Command Line Tools |
+| Node.js 22+ 和 npm | 仅接入 Antigravity 或运行网关测试时需要，推荐 Node.js 24 |
+| Antigravity 桌面版 | 仅接入网关时需要。启动脚本使用 `/Applications/Antigravity.app` |
+
+在终端执行 `git --version` 和 `swiftc --version`。如果缺少开发工具，先运行 `xcode-select --install`，等待系统安装结束后再继续。
+
+### 1. 下载并编译 CLI
 
 ```sh
-mkdir -p ~/.local/bin
-swiftc main.swift -o ~/.local/bin/gemini-mac-cli
+git clone https://github.com/Morton-Wu-PM/gemini-mac-cli.git
+cd gemini-mac-cli
+mkdir -p "$HOME/.local/bin"
+swiftc main.swift -o "$HOME/.local/bin/gemini-mac-cli"
+export PATH="$HOME/.local/bin:$PATH"
+gemini-mac-cli --help
+```
+
+如果希望在新终端里直接运行 `gemini-mac-cli`，可将上面的 `export PATH` 一行加入 `~/.zshrc`。也可以始终使用完整路径 `~/.local/bin/gemini-mac-cli`。
+
+### 2. 安装网关依赖（可选）
+
+只用终端提问可跳过这一步。接入 Antigravity 时，请在仓库根目录执行以下命令。如没有 Node.js，请先[安装 Node.js](https://nodejs.org/zh-cn/download)。
+
+```sh
+node --version
+npm --version
 npm ci --ignore-scripts
+node --test *.test.mjs
+```
+
+测试覆盖模型映射、对话组装和工具调用协议，不会向 Gemini 发送消息。网关复用了 [gemini-mcp-bridge](https://github.com/DaBinBinah/gemini-mcp-bridge) 的协议转换模块，无需单独安装浏览器桥接服务。
+
+## 首次配置
+
+1. 打开 Gemini Mac，完成 Google 登录，确认可以手动提问。保留一个空闲的主窗口，先保存输入框中的草稿。
+2. 在 **系统设置 → 隐私与安全性 → 辅助功能** 中，允许实际运行命令的应用，例如「终端」或 iTerm。若系统另行列出 CLI，请按提示检查对应条目。辅助功能权限可控制桌面应用，请只授权你信任的程序。
+3. 重新打开已授权的终端，运行下列检查。第一条检查输入框，第二条会向 Gemini 发送一次真实请求。
+
+```sh
 ~/.local/bin/gemini-mac-cli --doctor
-~/.local/bin/gemini-mac-cli '只回答 12 乘 23 的结果'
-printf '写一个 Python 函数求平方' | ~/.local/bin/gemini-mac-cli
+~/.local/bin/gemini-mac-cli '只回答 12 乘以 23 的整数结果。'
+```
+
+看到 `input: true` 表示找到了输入框。第二条命令应返回 `276`。若返回错误，请先看[故障排查](#故障排查)。
+
+**后台运行**　按 ⌘H 隐藏 Gemini，保留主窗口。CLI 不主动抢占焦点。Gemini 未运行时会尝试在后台隐藏启动，首次登录和系统授权仍需手动完成。请保留 Gemini 默认快捷键 ⇧⌘N（新临时对话）和 ⇧⌘]（下一个模型），请求期间不要同时操作 Gemini。
+
+## 命令行用法
+
+```sh
+# 直接提问，沿用 Gemini 当前模型
+gemini-mac-cli '用三句话解释 Git rebase'
+
+# 拼接问题与代码，通过标准输入发送
+{ printf '%s\n' '请审查以下代码，列出两个边界情况。'; cat models.mjs; } | gemini-mac-cli
+
+# 指定模型和思考等级
+gemini-mac-cli --profile neon high '写一个带测试的二分查找函数'
+
+# 仅切换并验证实际档位，不发送问题
+gemini-mac-cli --profile hydrogen low --check-profile
+
+# 将回答保存到本地文件
+gemini-mac-cli '给出一个最小的 JavaScript 示例' > answer.md
+```
+
+| 参数 | 可选值或用途 |
+| --- | --- |
+| `--profile 模型 等级` | 模型可用 `hydrogen` 或 `neon`，等级可用 `low`、`medium`、`high` |
+| `--check-profile` | 放在 `--profile 模型 等级` 后面，验证指定组合。会改变 Gemini 的当前选择 |
+| `--doctor` | 检查辅助功能、主窗口及输入框。不会验证账号额度 |
+| `--help` | 显示用法 |
+
+不传问题时从标准输入读取，交互输入结束后按 Ctrl+D。普通提问的回答写入标准输出，诊断信息写入标准错误。每次独立调用都会创建新的临时对话，CLI 不会自动记住上一条命令。可用模型取决于账号和客户端版本。
+
+## 接入 Antigravity
+
+完成上面的 CLI 编译、网关依赖安装及真实提问测试后，在仓库根目录启动：
+
+```sh
 ./launch.command
 ```
 
-启动脚本为 Antigravity 使用单独的 HOME 和数据目录 ~/.local/share/gemini-mac-cli，保留主配置。在这个实例中，提示、工具描述、文件上下文均可能发往 Gemini Mac。建议用小型项目、精简 Agent 和绝对路径。仅支持单个请求，最多 131072 字节，等待回复上限 120 秒。长文本、复杂富文本和非中文界面可能无法正确识别。默认使用客户端当前所选模型，无法从本地推断额度扣减。
+脚本会启动或复用本机网关，核对模型列表，再启动使用独立配置的 Antigravity。**使用时保留终端窗口**。普通 Antigravity 窗口仍然使用原配置。独立配置仅分开保存设置和数据，不能隔离文件系统权限。
 
-本机网关仅监听 127.0.0.1:14339，使用随机密钥，借用 gemini-mcp-bridge 的 GenAI 协议转换模块，无需运行 Chrome 或 Magpie。等待整条回答生成后才向调用方发送内容。独立使用网关可运行 node gateway.mjs，结束时按 Ctrl+C。退出独立桌面实例后，启动脚本会停止由它启动的网关。
+### 选择模型和思考等级
 
-## 选择模型与思考等级
+1. 在新窗口中点击输入框下方的模型名称。
+2. 将鼠标悬停在 **Gemini 4 Hydrogen** 或 **Gemini 4 Neon** 上。
+3. 在 **Thinking effort** 子菜单选择 **Low / Medium / High**。发送消息时，CLI 会切换并核对 Gemini 中的实际选项。
 
-点击输入框下方的模型按钮，将鼠标悬停在 Gemini 4 Hydrogen 或 Gemini 4 Neon 上，在右侧 Thinking effort 子菜单选择 Low、Medium 或 High。直接点击模型行会使用当前档位。桌面端需要在 models.list 注册每个模型的 -low、-medium、-high 三个内置 ID，才能自动分组并显示子菜单。网关读取请求中的 thinkingLevel，未传入时使用中档。切换会在发送请求时生效，CLI 会读取中文 Gemini Mac 的模型控件核对结果。Carbon 在测试机器上无法切换，未加入菜单。旧组合 ID 仅供历史会话兼容。
+桌面菜单通过六个内置档位 ID 自动分组。网关也识别基础模型 ID 加 `thinkingLevel` 的请求，未指定等级时默认使用 Medium。无需手动填写 Google API Key 或编辑模型列表。
 
-可用 `node --test models.test.mjs` 检查映射。直接调用下列命令可单独验证 Gemini Mac 控件。
+### 试跑一个可验证的编程任务
+
+在另一个终端创建独立的 Node.js 示例项目。记下最后打印的目录路径。
 
 ```sh
-gemini-mac-cli --profile neon high '计算 13 乘以 86'
-gemini-mac-cli --profile hydrogen low --check-profile
+demo="$(mktemp -d "$HOME/gemini-cart.XXXXXX")"
+cd "$demo"
+git init -q
+cat > cart.mjs <<'JS'
+export function subtotal(items) {
+  return items.reduce((sum, item) => sum + item.price, 0)
+}
+JS
+cat > cart.test.mjs <<'JS'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { subtotal } from './cart.mjs'
+
+test('quantity', () => assert.equal(subtotal([{price: 7, qty: 3}]), 21))
+test('default', () => assert.equal(subtotal([{price: 5}]), 5))
+test('zero', () => assert.equal(subtotal([{price: 8, qty: 0}]), 0))
+JS
+git add cart.mjs cart.test.mjs
+pwd
 ```
 
-## 多轮对话与超时
+在独立 Antigravity 窗口选择 **New Project**，打开上一步打印的目录，保留 **Request Review**。在同一个对话中依次发送以下三条消息，每轮等待回答完成。
 
-每轮都从 Antigravity 取回有序的用户、助手和工具消息，在新的 Gemini 临时对话中重放。网关不另存正文。自动标题使用首条消息的前 48 个字符在本地生成，避免与正文争用同一个客户端。会话列表中可能直接显示首句，请勿输入敏感信息。
+1. 「读取 cart.mjs 和 cart.test.mjs，解释计价问题，先不要修改。」
+2. 「运行 node --test cart.test.mjs，告诉我通过和失败的数量。」
+3. 「只修改 cart.mjs 修复问题。缺省数量按 1 件计算，数量为 0 时保留 0。重跑测试，汇报结果。」
 
-网关使用 gemini-mcp-bridge 的紧凑工具描述，保留参数名、类型和必填约束。遇到 Antigravity 无项目模板或长度达到 20000 个字符的内置项目模板时，会略去 featured_plugins、skills、subagents 和 slash_commands 目录段。技能发现、子代理等行为可能受影响。保留工作区路径、沙箱、权限和其他系统段。工具返回和用户对话不会为了缩短输入而截断。长会话、项目上下文、大型文件仍可能触发客户端限制，131072 字节是本地输入上限，不是可稳定处理的承诺。
+在 Antigravity 中核对待执行命令和差异。回到示例目录的终端独立验证：
 
-可运行 `node --test *.test.mjs` 验证档位和消息组织。运行日志位于 `~/.local/share/gemini-mac-cli/gateway.log`，其中 stats 依次记录消息段数、系统说明字符数和工具数。Mac exit 0 后的 ms 是 Gemini Mac 调用耗时。是否已送达还需核对 Antigravity 对话里的回复。
+```sh
+git diff -- cart.mjs cart.test.mjs
+node --test cart.test.mjs
+```
 
-## 代码项目
+预期修复前 1 项通过、2 项失败；修复后 3 项全部通过，测试文件没有改动。文件修改、命令执行及审批由 Antigravity 负责，独立 CLI 只返回模型回答。
 
-启动独立窗口后，通过 New Project 选择代码目录，保留 Request Review。第一次可以先让它读取一个已知文件，核对内容后再要求修改和运行测试。需要审查时在 Antigravity 核对具体差异或命令。网关负责传递工具调用与结果，执行和审批由 Antigravity 负责。Gemini 会收到提示和工具输出，包括读到的文件内容。请只选择适合发送给 Gemini 的项目。
+### 网关和数据位置
 
-客户端有时会把带文件链接的答案显示成富文本。CLI 读取本轮问题和复制按钮之间的文本、富文本和代码块。模型标签已经匹配时会跳过重复打开选择器。一次编程请求可能多次往返 Gemini，每次都要在新的临时对话核对模型和匹配问题。请保留 Gemini 的默认快捷键 ⇧⌘N 和 ⇧⌘]。若主窗口被关闭、账号登出或快捷键失效，调用可能失败。日志的 calls 行只列出检测到的工具名，是否执行成功仍要看工具结果和实际文件。中断后请先检查工作区与未结束的命令，避免重复执行产生副作用。
+| 项目 | 默认位置 |
+| --- | --- |
+| 网关 | `http://127.0.0.1:14339`，仅监听本机 |
+| 独立目录 | `~/.local/share/gemini-mac-cli/` |
+| 连接配置 | 独立目录内的 `.gemini/config/config.json`，包含自动生成的本地密钥，请勿分享 |
+| 桌面数据 | 独立目录内的 `data/` |
+| 启动日志 | 独立目录内的 `gateway.log` 和 `app.log` |
+
+也可在仓库根目录用 `node gateway.mjs` 单独运行网关，按 Ctrl+C 退出。使用启动脚本时，退出独立 Antigravity 实例会停止由该脚本启动的网关。已存在的独立网关需要自行关闭。
+
+## 故障排查
+
+| 现象 | 处理方法 |
+| --- | --- |
+| `command not found` | 检查 `~/.local/bin` 是否在 PATH 中。若双击启动脚本找不到 Node.js，请在能运行 `node --version` 的终端中执行 `./launch.command` |
+| `Enable Accessibility` 或 `input: false` | 检查启动终端的辅助功能权限，确认 Gemini 已登录、主窗口已打开，界面为简体中文 |
+| `Gemini CLI busy` 或 HTTP 429 | 同一时间只处理一个正文请求。等待上一轮完成，不要并行调用 |
+| `Gemini has a draft` | 先手动保存并清空草稿。CLI 会保留现有输入 |
+| 无法切换档位 | 确认 Gemini 账号可选择目标模型，检查默认快捷键，运行 `--profile neon high --check-profile` |
+| 端口占用或网关未启动 | 用 `lsof -nP -iTCP:14339 -sTCP:LISTEN` 查看占用者。仅关闭自己确认的旧网关，再运行启动脚本 |
+| 超时、回答缺失 | 检查 Gemini 是否仍在生成，缩小文件和工具输出范围，必要时新建对话。重试前检查 `git diff` 和已执行的命令，避免重复修改 |
+
+查看最近日志：
+
+```sh
+tail -n 40 ~/.local/share/gemini-mac-cli/gateway.log
+```
+
+`Verified Gemini Mac` 表示已核对模型，`Mac exit 0` 表示 CLI 已提取回答，`calls` 表示检测到工具请求。实际执行结果请以 Antigravity 窗口、文件差异和测试输出为准。分享日志前请移除个人信息和敏感内容。
+
+## 工作方式与限制
+
+- 每次请求会在新的临时对话中重放 Antigravity 提供的历史消息和工具结果。自动标题在本地取首条消息的前 48 个字符，会话列表可能直接显示首句。
+- 单次输入最多 131072 个 UTF-8 字节，发送后最多等待 120 秒确认回答。网关等完整回答生成后再回传。一个编程任务可能包含多次模型调用。
+- 网关会压缩工具说明。无项目模板和长度达到 20000 字符的大型内置项目模板会略去插件、技能、子代理和斜杠命令的目录段，可能影响能力发现。长历史、大文件及复杂富文本仍可能导致超时或提取不完整。
+- 已在 Apple Silicon Mac 的简体中文 Gemini 界面测试。界面结构、快捷键或版本变化可能影响自动化。此项目与 Google 无官方关联。
+
+## 更新与卸载
+
+先退出由本项目启动的独立窗口和网关。更新时在仓库根目录执行：
+
+```sh
+git pull --ff-only
+swiftc main.swift -o "$HOME/.local/bin/gemini-mac-cli"
+npm ci --ignore-scripts
+node --test *.test.mjs
+```
+
+卸载时将 `~/.local/bin/gemini-mac-cli` 和克隆的仓库移到废纸篓。独立数据目录可能包含对话、配置和自己创建的项目，先备份再决定是否移除。若不再需要自动化，可在系统设置中撤销相应应用的辅助功能权限。
