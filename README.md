@@ -1,42 +1,75 @@
-# gemini-mac-cli
+# Gemini Mac CLI
 
-**[下载 Mac 启动器 ↓](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest/download/Gemini-Mac-CLI-arm64.zip)**　Apple Silicon · macOS 15+ · [版本与校验文件](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest)
+**[下载 Mac 安装包](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/latest/download/Gemini-Mac-CLI-arm64.zip)** · [v1.2.0 发布说明和校验文件](https://github.com/Morton-Wu-PM/gemini-mac-cli/releases/tag/v1.2.0) · Apple Silicon · macOS 15+
 
-在终端调用已登录的 **Gemini Mac 客户端**，或把它接到 **Antigravity 原窗口或独立窗口**。支持后台提问、管道输入、模型与思考等级切换，以及由 Antigravity 执行的文件读写和终端命令。
+在 **Antigravity** 里用已登录的 **Gemini Mac** 提问、追问和编程。也可以在终端直接提问，或通过管道输入代码。安装包内置 CLI 和 Node.js，无需安装开发工具、浏览器插件或填写 API Key。
 
-```text
-终端 ────────────────────────────┐
-                                ↓
-Antigravity → 本机网关 → gemini-mac-cli → Gemini Mac → Google
-```
+**v1.2.0 可以沿用原来的项目和历史。** 在启动器里选择「原窗口 → Gemini Mac（终端）」。切换渠道需要重启 Antigravity，当前窗口的所有模型请求都会走同一渠道。想同时保留官方窗口，请选独立窗口。
 
-这是非官方的 macOS 自动化工具。无需 Chrome、Magpie 或 Google API Key。Gemini 进程仍需运行，可以隐藏窗口。请求使用当前登录的 Gemini 账号，本工具无法转移、查询或保证会员额度的扣减方式。
+[快速开始](#快速开始) · [选择启动方式](#选择启动方式) · [切回官方渠道](#切回官方渠道) · [模型和思考等级](#选择模型和思考等级) · [编程示例](#试跑一个可验证的编程任务) · [故障排查](#故障排查) · [升级与卸载](#更新与卸载) · [源码安装](#源码安装)
 
-> **隐私与权限**　提示、历史对话、读到的代码和命令输出可能发给 Google。临时对话也会发送数据。请勿提交密钥、个人信息或未经授权的代码。首次试用建议使用示例项目，并保留 Antigravity 的 **Request Review**。
-
-## 使用已有的 Antigravity 项目和历史（启动器 1.2.0 起）
-
-1. 登录 Gemini Mac 并保留空闲主窗口。原窗口模式需要 macOS「终端」已有辅助功能权限。先保存工作，等 Antigravity 当前任务完成。
-2. 打开 Gemini Mac CLI，在「原窗口」点 **Gemini Mac（终端）**，确认重启。若 Antigravity 另行询问，选择 Quit。保留终端窗口，看到「Antigravity 已连接 Gemini Mac 网关」后再提问。
-3. 点 **恢复默认渠道**，或用 ⌘Q 完全退出后直接打开 Antigravity，可恢复原来的模型菜单。若有多个实例，请先分别退出。
-
-原窗口使用原有的项目、会话和权限设置。继续旧会话时，相关上下文可能发送给 Gemini Mac。当前进程的模型请求统一走本机网关，不能在同一下拉菜单里按模型切换官方和本机渠道。网关仅监听回环地址，每次启动随机分配端口和密钥，通过进程环境传入，不写入原有配置。此方式在 Antigravity 2.41.1 上测试，客户端升级可能影响兼容性。希望与日常工作分开时，可继续使用下方的独立窗口。
+> **账号与隐私**　这是非官方的 macOS 自动化工具。请求由当前登录的 Gemini 客户端提交，工具无法查询或保证会员额度的扣减方式。提示词、历史上下文、读取的代码和命令输出可能发送给 Google。请勿提交密钥、个人信息或未经授权的代码。首次试用建议新建空白对话，工具权限选择 **Request Review**。
 
 ## 快速开始
 
-下载上面的 ZIP 即可，内置 CLI 和 Node.js，无需输入命令、安装 Git 或编译代码。
+### 安装并登录
 
-1. **准备客户端。** 安装 [Gemini Mac](https://gemini.google/desktop/) 和 [Antigravity 桌面版](https://antigravity.google/download)，将 Antigravity 放在「应用程序」。登录 Gemini，使用简体中文，保留一个空闲主窗口。可以按 ⌘H 隐藏。
-2. **选择一种启动方式。** 解压 ZIP，把 **Gemini Mac CLI.app** 拖到「应用程序」后打开。
-   - **已信任并授权 macOS「终端」**　点「独立窗口（终端）」（旧版为「用终端启动」），保持弹出的终端窗口运行，可最小化。此模式无需给启动器单独授权。终端权限覆盖它运行的其他脚本，仅在已信任终端时使用。
-   - **只授权启动器**　点「去授权」，在「系统设置 → 隐私与安全性 → 辅助功能」中允许 **Gemini Mac CLI**。返回点「重新检查」，再点「独立窗口」（旧版为「启动 Antigravity」），保持启动器运行。
-3. **测试连接。** 在新窗口选择[模型和思考等级](#选择模型和思考等级)，发送「只回复 OK」。收到回复后，再[试跑编程任务](#试跑一个可验证的编程任务)。退出独立 Antigravity 后，网关会自动停止。
+1. 安装 [Gemini Mac](https://gemini.google/desktop/) 和 [Antigravity 桌面版](https://antigravity.google/download)。确认 Antigravity 位于 `/Applications/Antigravity.app`，先完成首次启动设置。
+2. 登录 Gemini，使用简体中文界面，手动提问一次。保留一个空闲主窗口，保存并清空输入草稿。可以按 ⌘H 隐藏，使用期间请勿退出 Gemini。
+3. 下载 **Gemini-Mac-CLI-arm64.zip**，解压后将 **Gemini Mac CLI.app** 拖入「应用程序」，再双击打开。GitHub 的 Source code 压缩包供源码构建使用。
 
-> **首次打开**　应用采用本地签名，尚无 Apple Developer ID 签名和公证。若 macOS 拦截，请先核对下载来源和同版本 SHA256SUMS。仅在信任应用时，在「系统设置 → 隐私与安全性」中为该应用选择「仍要打开」。无需关闭系统安全检查。
+<details>
+<summary>如何校验下载文件？首次打开被 macOS 拦截怎么办？</summary>
 
-**从源码版切换**　先退出旧版网关，避免占用 14339 端口。两种方式共用 `~/.local/share/gemini-mac-cli` 下的独立配置和数据。启动器不会把命令装进 PATH。需要终端命令的用户再按下文安装。
+从同一版本的 Release 页面下载 ZIP 和 SHA256SUMS，保持原文件名。若两者都在「下载」目录，打开终端执行以下命令。
 
-[源码安装](#源码安装) · [首次配置](#首次配置) · [命令行用法](#命令行用法) · [接入 Antigravity](#接入-antigravity) · [故障排查](#故障排查) · [更新与卸载](#更新与卸载)
+```sh
+cd "$HOME/Downloads"
+shasum -a 256 -c SHA256SUMS
+```
+
+应看到 `Gemini-Mac-CLI-arm64.zip: OK`。校验失败时停止安装并核对版本和来源。
+
+应用采用本地签名，尚无 Apple Developer ID 签名和公证。若 macOS 拦截，先核对来源和校验值。仅在信任应用时，在「系统设置 → 隐私与安全性」为该应用选择「仍要打开」。无需关闭系统安全检查。
+
+</details>
+
+### 选择启动方式
+
+| 想做什么 | 点哪个按钮 | 辅助功能授权对象 | 使用期间保留 |
+| --- | --- | --- | --- |
+| 继续原项目和历史对话 | 原窗口 → **Gemini Mac（终端）** | macOS「终端」 | 弹出的终端窗口 |
+| 保留官方窗口，另开独立环境 | **独立窗口（终端）** | macOS「终端」 | 弹出的终端窗口 |
+| 只授权启动器，另开独立环境 | **独立窗口** | Gemini Mac CLI | 启动器 |
+
+**使用终端时**，在「系统设置 → 隐私与安全性 → 辅助功能」中启用「终端」。若没有该条目，点「+」，按 ⇧⌘G，输入 `/System/Applications/Utilities/Terminal.app` 并添加。保存其他终端工作后退出并重新打开终端。终端权限也覆盖它运行的其他脚本，请仅在信任终端时授权。启动器自己的辅助功能状态可保持未授权。
+
+**只授权启动器时**，点「去授权」，在辅助功能中启用 Gemini Mac CLI，返回点「重新检查」，再点「独立窗口」。独立模式单独保存设置和会话，仍然可以访问你允许的本机文件。
+
+### 启动并验证
+
+1. 使用原窗口前，保存工作并等任务结束。若有多个 Antigravity 实例，先分别用 ⌘Q 退出。点击所选按钮，按提示确认重启。若 Antigravity 另行询问，选择 **Quit**。
+2. 原窗口模式下，等终端显示 `Antigravity 已连接 Gemini Mac 网关`。终端可最小化。原有项目、会话和工具权限会继续沿用，选择旧会话前请确认可以共享相关上下文。
+3. 打开 **New Conversation**，选择 **No Project**。发送「记住数字 376，只回复它加 5 的结果」，等待返回 **381**。在同一对话追问「最初的数字乘以 2 是多少？只回数字」，预期返回 **752**。
+4. 在输入框下方[选择模型和思考等级](#选择模型和思考等级)。终端模式下，发送消息后查看 `Verified Gemini Mac` 后面的模型和等级。确认正常后再[试跑编程任务](#试跑一个可验证的编程任务)。
+
+### 切回官方渠道
+
+在启动器中点 **恢复默认渠道**，确认重启。也可以按 ⌘Q 完全退出，再从「应用程序」直接打开 Antigravity。只关窗口可能仍保留原进程。恢复后可检查原有模型菜单和套餐信息。独立模式只需退出独立实例。
+
+原窗口模式通过进程环境变量传递临时网关地址和密钥，启动器不会改写原有网关配置。已在 Antigravity 2.41.1 上验证，后续客户端更新可能影响兼容性。
+
+### 直接使用安装包内的 CLI
+
+只在终端提问时，准备好 Gemini 和终端权限即可，无需开启 Antigravity。安装包不会修改 PATH。在当前终端执行以下命令即可使用后文的[命令行示例](#命令行用法)。
+
+```sh
+alias gemini-mac-cli='"/Applications/Gemini Mac CLI.app/Contents/Helpers/gemini-mac-cli"'
+gemini-mac-cli --doctor
+gemini-mac-cli '只回答 12 乘以 23 的整数结果。'
+```
+
+第一条检查应显示 `input: true`，提问应返回 `276`。需要自行编译时再阅读下一节。
 
 ## 源码安装
 
@@ -126,7 +159,7 @@ gemini-mac-cli '给出一个最小的 JavaScript 示例' > answer.md
 
 ## 接入 Antigravity
 
-完成上面的 CLI 编译、网关依赖安装及真实提问测试后，在仓库根目录启动：
+安装包用户可直接使用[启动器](#选择启动方式)。源码用户完成 CLI 编译、网关依赖安装及真实提问测试后，在仓库根目录运行以下脚本启动独立窗口。
 
 ```sh
 ./launch.command
@@ -152,7 +185,7 @@ gemini-mac-cli '给出一个最小的 JavaScript 示例' > answer.md
 
 ### 试跑一个可验证的编程任务
 
-在另一个终端创建独立的 Node.js 示例项目。记下最后打印的目录路径。
+此示例需要 Git 和终端可用的 Node.js 22+。在另一个终端创建独立的 Node.js 示例项目。记下最后打印的目录路径。
 
 ```sh
 demo="$(mktemp -d "$HOME/gemini-cart.XXXXXX")"
@@ -176,7 +209,7 @@ git add cart.mjs cart.test.mjs
 pwd
 ```
 
-在独立 Antigravity 窗口选择 **New Project**，打开上一步打印的目录，保留 **Request Review**。在同一个对话中依次发送以下三条消息，每轮等待回答完成。
+在已连接 Gemini Mac 的 Antigravity 窗口选择 **New Project**，打开上一步打印的目录，保留 **Request Review**。在同一个对话中依次发送以下三条消息，每轮等待回答完成。
 
 1. 「读取 cart.mjs 和 cart.test.mjs，解释计价问题，先不要修改。」
 2. 「运行 node --test cart.test.mjs，告诉我通过和失败的数量。」
@@ -195,7 +228,8 @@ node --test cart.test.mjs
 
 | 项目 | 默认位置 |
 | --- | --- |
-| 网关 | `http://127.0.0.1:14339`，仅监听本机 |
+| 原窗口网关 | 仅监听 127.0.0.1，每次启动随机分配端口和密钥，退出后失效 |
+| 独立窗口网关 | `http://127.0.0.1:14339`，仅监听本机 |
 | 独立目录 | `~/.local/share/gemini-mac-cli/` |
 | 连接配置 | 独立目录内的 `.gemini/config/config.json`，包含自动生成的本地密钥，请勿分享 |
 | 桌面数据 | 独立目录内的 `data/` |
@@ -212,10 +246,13 @@ node --test cart.test.mjs
 | `Gemini CLI busy` 或 HTTP 429 | 同一时间只处理一个正文请求。等待上一轮完成，不要并行调用 |
 | `Gemini has a draft` | 先手动保存并清空草稿。CLI 会保留现有输入 |
 | 无法切换档位 | 确认 Gemini 账号可选择目标模型，检查默认快捷键，运行 `--profile neon high --check-profile` |
-| 端口占用或网关未启动 | 用 `lsof -nP -iTCP:14339 -sTCP:LISTEN` 查看占用者。仅关闭自己确认的旧网关，再运行启动脚本 |
+| 原窗口仍显示官方套餐或没有连接提示 | 确认任务已结束，用 ⌘Q 退出所有 Antigravity 实例。从启动器的原窗口区域重试，查看终端报错 |
+| 误关终端后无法回答 | 保存工作，完全退出由网关启动的 Antigravity，重新点击对应启动按钮 |
+| 原有项目或历史没有显示 | 检查是否选择了独立窗口。两套历史分开保存，退出后选择原窗口，无需复制配置文件 |
+| 独立窗口端口占用或网关未启动 | 用 `lsof -nP -iTCP:14339 -sTCP:LISTEN` 查看占用者。仅关闭自己确认的旧网关，再运行启动脚本 |
 | 超时、回答缺失 | 检查 Gemini 是否仍在生成，缩小文件和工具输出范围，必要时新建对话。重试前检查 `git diff` 和已执行的命令，避免重复修改 |
 
-查看最近日志：
+终端启动时，直接查看启动时弹出的终端。由启动器直接运行独立窗口时，可用以下命令查看最近日志。
 
 ```sh
 tail -n 40 ~/.local/share/gemini-mac-cli/gateway.log
@@ -234,7 +271,7 @@ tail -n 40 ~/.local/share/gemini-mac-cli/gateway.log
 
 **升级后的权限**　用终端启动时，若终端权限仍有效，升级通常无需重新授权。直接启动时，[本地签名随构建改变](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)，macOS 可能保留旧开关但无法识别新版。遇到这种情况，退出启动器，在辅助功能列表中选中 Gemini Mac CLI，按「−」移除旧条目，再按「+」添加「应用程序」中的新版并开启权限。
 
-**启动器版**　先退出独立窗口和启动器。更新时下载新版替换旧应用，并重新检查辅助功能权限。卸载时移除启动器并撤销授权。替换或移除应用会保留独立数据目录。
+**启动器版**　先保存工作并完全退出由网关启动的 Antigravity，等网关停止后退出启动器。下载新版 ZIP，校验后解压，在「应用程序」中替换旧版，打开后确认版本号。按[快速开始](#快速开始)验证两轮对话。旧版「用终端启动」对应新版「独立窗口（终端）」，独立窗口历史不会自动并入原窗口。卸载时移除启动器并撤销授权。替换或移除应用会保留独立数据目录。
 
 **源码版**　先退出由本项目启动的独立窗口和网关。更新时在仓库根目录执行以下命令。
 
