@@ -1,3 +1,5 @@
+import {createInterface} from 'node:readline'
+import {context,plan,remember,liveText,segmented,firstPart,secondPart,splitPart} from './session.mjs'
 import http from 'node:http'
 import {spawn} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
@@ -20,27 +22,71 @@ const port=14339
 const apiKey=fs.existsSync(config)?JSON.parse(fs.readFileSync(config)).gateway.apiKey:randomBytes(32).toString('hex')
 if(!apiKey)throw Error('Missing key')
 const log=packaged?console.error:console.log
-const driver=(args,parsed)=>({runPrompt(){
-  const prompt=pack(parsed)
-  log('stats',parsed.turns.length,parsed.system.length,parsed.tools.length)
-  log('tool events',parsed.turns.filter(t=>t.role==='tool').length,parsed.tools.map(t=>t.name).filter(n=>/^(read_file|edit_file|run_command|execute_command|write_file|command_status|run_terminal_command)$/.test(n)).join(','))
-  const started=Date.now()
-  log('Gemini Mac input bytes',Buffer.byteLength(prompt))
+let active=null
+function runMac(args,prompt,resume,signal,onPartial){
   return new Promise((resolve,reject)=>{
-    const child=spawn(executable,args,{timeout:165000})
-    let result=''
-    child.stdout.setEncoding('utf8').on('data',d=>result+=d)
+    const env={...process.env}
+    delete env.GEMINI_MAC_RESUME
+    if(resume)env.GEMINI_MAC_RESUME=resume
+    const child=spawn(executable,[...args,'--bridge'],{env,timeout:165000,signal})
+    let frame,failed
+    const lines=createInterface({input:child.stdout})
+    lines.on('line',line=>{
+      try{
+        const item=JSON.parse(line)
+        if(item.partial)onPartial(item.partial)
+        else frame=item
+      }catch(e){failed=e;child.kill()}
+    })
     child.stderr.pipe(process.stderr,{end:false})
     child.stdin.on('error',()=>{})
     child.on('error',reject)
     child.on('close',code=>{
-      log('Mac exit',code,'ms',Date.now()-started,'output bytes',Buffer.byteLength(result))
-      if(code!==0)return reject(Error('Gemini Mac CLI failed'))
-      log('calls',Array.from(result.matchAll(/<client_tool_call [^>]*name="([a-z_]+)"/g),m=>m[1]).join(',')||'-')
-      resolve({text:guardWrites(parsed,result.trim()),transport:'mac'})
+      if(failed)return reject(failed)
+      if(code===75 && resume && frame?.stale)return resolve(null)
+      if(code!==0 || !frame?.final)return reject(Error('Gemini Mac CLI failed'))
+      resolve(frame)
     })
     child.stdin.end(prompt)
   })
+}
+const driver=(args,parsed,scope,signal)=>({async runPrompt(_,{onDelta}={}){
+  const started=Date.now()
+  const current=context(parsed,scope)
+  const next=plan(active,current,parsed)
+  active=null
+  let chunks=0
+  const split=onDelta && segmented(parsed)
+  const push=text=>{
+    if(!chunks++)log('first delta ms',Date.now()-started)
+    onDelta(text)
+  }
+  const stream=liveText(!split && onDelta && push)
+  async function send(prompt,resume,reason){
+    signal.throwIfAborted()
+    // A per-turn nonce distinguishes repeated questions and otherwise identical chats.
+    const input='[Turn '+randomBytes(10).toString('hex')+']\n'+prompt
+    log(reason,'turns',parsed.turns.length,'bytes',Buffer.byteLength(input),'stream',parsed.stream)
+    return runMac(args,input,resume,signal,stream.update)
+  }
+  const hint=split ? firstPart : ''
+  const frame=await send(next.prompt+hint,next.resume,next.reason) ?? await send(pack(parsed)+hint,null,'stale-replay')
+  const prefix=split && splitPart(frame.final)
+  if(prefix && frame.fingerprint){
+    push(prefix+'\n\n')
+    const rest=await send(secondPart,frame.fingerprint,'continue')
+    if(!rest || /<client_tool_call/i.test(rest.final))throw Error('Segmented answer interrupted')
+    const suffix=rest.final.replace(/\s*MACCONTINUE\s*$/,'')
+    if(!suffix)throw Error('Empty final segment')
+    push(suffix)
+    frame.final=prefix+'\n\n'+suffix
+    frame.fingerprint=rest.fingerprint
+  }
+  const text=guardWrites(parsed,frame.final)
+  stream.finish(text)
+  log('complete ms',Date.now()-started,'chunks',chunks,'calls',Array.from(text.matchAll(/<client_tool_call [^>]*name="([a-z_]+)"/g),m=>m[1]).join(',')||'-')
+  if(text===frame.final && !signal.aborted)active=remember(current,text,frame.fingerprint)
+  return {text,transport:'mac'}
 }})
 let busy=false
 http.createServer(async(req,res)=>{
@@ -64,10 +110,16 @@ http.createServer(async(req,res)=>{
       if(busy)return reply(429,{error:'busy'})
       busy=locked=true
     }
-    const source=title ? {runPrompt:()=>({text:title,transport:'local-title'})} : driver(args,parsed)
-    const response=await executeProtocolRequest(parsed,source)
+    const ac=new AbortController()
+    res.once('close',()=>{if(!res.writableEnded)ac.abort()})
+    const scope=[req.headers['x-conversation-id'],req.headers['x-session-id'],body.sessionId,body.conversationId]
+    const source=title ? {runPrompt:()=>({text:title,transport:'local-title'})} : driver(args,parsed,scope,ac.signal)
+    const response=await executeProtocolRequest(parsed,source,{signal:ac.signal})
     res.writeHead(response.status,Object.fromEntries(response.headers))
-    for await(const chunk of response.body)res.write(chunk)
+    for await(const chunk of response.body){
+      if(res.destroyed)break
+      res.write(chunk)
+    }
     res.end()
   }catch(e){
     console.error(e.name)

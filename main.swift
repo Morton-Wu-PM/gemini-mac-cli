@@ -1,3 +1,4 @@
+import CryptoKit
 import AppKit
 import ApplicationServices
 
@@ -65,7 +66,7 @@ if args.first=="--profile" {
     guard args.count>=3 else {fail("Expected --profile MODEL LEVEL")}
     profile=Array(args[1...2]);args.removeFirst(3)
 }
-let question=(args.isEmpty ? String(data:FileHandle.standardInput.readDataToEndOfFile(),encoding:.utf8) ?? "" : args.joined(separator:" ")).trimmingCharacters(in:.whitespacesAndNewlines)
+let question=(args.isEmpty || args.first=="--bridge" ? String(data:FileHandle.standardInput.readDataToEndOfFile(),encoding:.utf8) ?? "" : args.joined(separator:" ")).trimmingCharacters(in:.whitespacesAndNewlines)
 guard !question.isEmpty,question.utf8.count<=131072 else {fail("Expected 1–131072 UTF-8 bytes")}
 func shortcut(_ key:CGKeyCode){
     for down in [true,false] {
@@ -103,50 +104,84 @@ func selectProfile(_ model:String,_ level:String){
 }
 
 if !profile.isEmpty && question=="--check-profile" {selectProfile(profile[0],profile[1]);exit(0)}
-// Retry only before writing or sending anything. Recheck for a user draft each time.
-func startTemporaryChat() -> Bool {
-    // Hidden windows can briefly return an incomplete accessibility tree.
-    guard waitFor(6,{()->Bool? in
-        let all=nodes()
-        guard let current=input(all),let draft=attr(current,"AXValue") as? String else{return nil}
-        if !draft.isEmpty {fail("Gemini has a draft; leaving it untouched")}
-        return all.contains(where:{id($0)=="stop_button"}) ? nil : true
-    }) != nil else {fail("Open an idle Gemini chat with an empty input")}
-    shortcut(45) // Command Shift N
+let bridge=args.first=="--bridge"
+let resume=bridge ? ProcessInfo.processInfo.environment["GEMINI_MAC_RESUME"] : nil
+func emit(_ frame:[String:String]){
+    guard bridge else{return}
+    var data=try! JSONSerialization.data(withJSONObject:frame)
+    data.append(10)
+    FileHandle.standardOutput.write(data)
+}
+func temporary(_ e:Element)->Bool {
+    ["临时","temporary"].contains(where:str(e,"AXDescription").lowercased().contains)
+}
+func idle()->[Element]? {
+    let all=nodes()
+    guard let current=input(all),let draft=attr(current,"AXValue") as? String else{return nil}
+    if !draft.isEmpty {fail("Gemini has a draft; leaving it untouched")}
+    return all.contains(where:{id($0)=="stop_button"}) ? nil : all
+}
+func fresh()->Bool {
+    guard waitFor(6,idle) != nil else {fail("Open an idle Gemini chat with an empty input")}
+    shortcut(45)
     return waitFor(6,{()->Element? in
-        let all=nodes()
-        guard let e=input(all),(attr(e,"AXValue") as? String) == "",
-              !all.contains(where:{id($0)=="copy-button" || role($0)=="AXHeading"}),
-              ["临时","temporary"].contains(where:str(e,"AXDescription").lowercased().contains) else{return nil}
-        return e
+        guard let all=idle(),let box=input(all),temporary(box),
+              !all.contains(where:{id($0)=="copy-button" || role($0)=="AXHeading"}) else{return nil}
+        return box
     }) != nil
 }
-if !startTemporaryChat() {
-    FileHandle.standardError.write(Data("Temporary chat not ready; retrying before input\n".utf8))
-    guard startTemporaryChat() else {fail("Could not start an empty temporary chat")}
+func heading(_ e:Element)->String{
+    let d=str(e,"AXDescription")
+    return d.isEmpty ? str(e,"AXValue"):d
 }
+func body(_ all:ArraySlice<Element>)->String{
+    all.compactMap{ e -> String? in
+        if id(e).contains("code-widget") {return str(e,"AXDescription")}
+        if role(e)=="AXTextArea" && !str(e,"AXHelp").contains("Gemini") {
+            return str(e,"AXValue").replacingOccurrences(of:"\u{fffc}",with:"")
+        }
+        return role(e)=="AXStaticText" ? heading(e):nil
+    }.joined(separator:"\n").trimmingCharacters(in:.whitespacesAndNewlines)
+}
+// Bind the continuation to the actual foreground chat, not just the app process.
+func fingerprint(_ all:[Element])->String? {
+    guard let box=input(all),temporary(box),
+          let h=all.lastIndex(where:{role($0)=="AXHeading"}),
+          let end=all[(h+1)...].firstIndex(where:{id($0)=="copy-button"}) else{return nil}
+    let value=[String(app.processIdentifier),heading(all[h]),body(all[(h+1)..<end])]
+    let digest=SHA256.hash(data:try! JSONEncoder().encode(value))
+    return Data(digest).base64EncodedString()
+}
+func stale()->Never {emit(["stale":"true"]);exit(75)}
+if let expected=resume {
+    guard waitFor(3,{idle().flatMap(fingerprint)})==expected else {stale()}
+} else if !fresh() && !fresh(){fail("Could not start an empty temporary chat")}
 if !profile.isEmpty {selectProfile(profile[0],profile[1])}
-guard let box=input(nodes()),str(box,"AXValue").isEmpty,AXUIElementSetAttributeValue(box,"AXValue" as CFString,question as CFString) == .success else {fail("Cannot write input")}
+guard let before=idle(),let box=input(before),temporary(box) else {fail("Cannot verify temporary chat")}
+if let expected=resume {
+    guard fingerprint(before)==expected else {stale()}
+} else if before.contains(where:{role($0)=="AXHeading"}) {fail("Chat changed before input")}
+guard AXUIElementSetAttributeValue(box,"AXValue" as CFString,question as CFString) == .success else {fail("Cannot write input")}
 guard let send=waitFor(4,{nodes().first{id($0)=="send_button"}}),
       str(box,"AXValue")==question,
       AXUIElementPerformAction(send,"AXPress" as CFString) == .success else {fail("Could not send verified prompt")}
+var last=""
+var completed=""
 let answer=waitFor(120,{()->String? in
     let all=nodes()
-    guard !all.contains(where:{id($0)=="stop_button"}),
-          let copy=all.firstIndex(where:{id($0)=="copy-button"}),
-          let heading=all[..<copy].firstIndex(where:{role($0)=="AXHeading" &&
-              [str($0,"AXDescription"),str($0,"AXValue")].contains(question)}) else {return nil}
-    let parts=all[(heading+1)..<copy].compactMap{ e -> String? in
-        if id(e).contains("code-widget") {return str(e,"AXDescription")}
-        // Answers with filename links or list formatting use a read-only AXTextArea.
-        if role(e)=="AXTextArea" && !CFEqual(e,box) {
-            return str(e,"AXValue").replacingOccurrences(of:"\u{fffc}",with:"")
-        }
-        if role(e)=="AXStaticText" {let raw=str(e,"AXDescription");return raw.isEmpty ? str(e,"AXValue"):raw}
+    guard let h=all.lastIndex(where:{role($0)=="AXHeading"}),heading(all[h])==question else{return nil}
+    let end=all[(h+1)...].firstIndex(where:{id($0)=="copy-button"})
+    let text=body(all[(h+1)..<(end ?? all.endIndex)])
+    guard !text.isEmpty else{return nil}
+    if end==nil || all.contains(where:{id($0)=="stop_button"}) {
+        completed=""
+        if text != last {emit(["partial":text]);last=text}
         return nil
     }
-    let text=parts.joined(separator:"\n").trimmingCharacters(in:.whitespacesAndNewlines)
-    return text.isEmpty ? nil:text
+    // A copy control can appear before the accessibility text has finished updating.
+    if completed != text {completed=text;return nil}
+    emit(["final":text,"fingerprint":fingerprint(all) ?? ""])
+    return text
 })
 guard let answer else {fail("No verified text response within 120s")}
-print(answer)
+if !bridge {print(answer)}
