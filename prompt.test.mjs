@@ -37,3 +37,14 @@ test('large project prompts keep workspace, sandbox, current task and tool histo
   for(const fragment of ['<terminal_sandbox>Keep','<workspace>/tmp/cart-lab','edit_file','run_command',...turns.map(t=>t.text)])assert.ok(text.includes(fragment))
   assert.ok(text.length<4000)
 })
+
+import {guardWrites} from './prompt.mjs'
+test('repeated writes stop across call IDs but edits and new requests proceed',()=>{
+  const call=(id,content='abc')=>`<client_tool_call id="${id}" name="write_file">{"path":"demo.mjs","content":"${content}"}</client_tool_call>`
+  const turns=[1,2].flatMap(id=>[{role:'assistant',text:call(id)},{role:'tool',text:'ok'}])
+  const parsed={tools:[{name:'write_file'}],turns}
+  assert.match(guardWrites(parsed,call(3)),/已暂停/)
+  assert.equal(guardWrites(parsed,call(4,'xyz')),call(4,'xyz'))
+  turns.push({role:'user',text:'again'})
+  assert.equal(guardWrites(parsed,call(5)),call(5))
+})

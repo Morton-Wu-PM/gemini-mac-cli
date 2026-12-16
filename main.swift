@@ -67,13 +67,6 @@ if args.first=="--profile" {
 }
 let question=(args.isEmpty ? String(data:FileHandle.standardInput.readDataToEndOfFile(),encoding:.utf8) ?? "" : args.joined(separator:" ")).trimmingCharacters(in:.whitespacesAndNewlines)
 guard !question.isEmpty,question.utf8.count<=131072 else {fail("Expected 1–131072 UTF-8 bytes")}
-// Hidden windows can briefly return an incomplete accessibility tree.
-guard waitFor(6,{()->Bool? in
-    let all=nodes()
-    guard let current=input(all),let draft=attr(current,"AXValue") as? String else{return nil}
-    if !draft.isEmpty {fail("Gemini has a draft; leaving it untouched")}
-    return all.contains(where:{id($0)=="stop_button"}) ? nil : true
-}) != nil else {fail("Open an idle Gemini chat with an empty input")}
 func shortcut(_ key:CGKeyCode){
     for down in [true,false] {
         let event=CGEvent(keyboardEventSource:nil,virtualKey:key,keyDown:down)
@@ -110,14 +103,28 @@ func selectProfile(_ model:String,_ level:String){
 }
 
 if !profile.isEmpty && question=="--check-profile" {selectProfile(profile[0],profile[1]);exit(0)}
-shortcut(45) // Command Shift N
-guard waitFor(6,{()->Element? in
-    let all=nodes()
-    guard let e=input(all),str(e,"AXValue").isEmpty,
-          !all.contains(where:{id($0)=="copy-button" || role($0)=="AXHeading"}),
-          ["临时","temporary"].contains(where:str(e,"AXDescription").lowercased().contains) else{return nil}
-    return e
-}) != nil else {fail("Could not start an empty temporary chat")}
+// Retry only before writing or sending anything. Recheck for a user draft each time.
+func startTemporaryChat() -> Bool {
+    // Hidden windows can briefly return an incomplete accessibility tree.
+    guard waitFor(6,{()->Bool? in
+        let all=nodes()
+        guard let current=input(all),let draft=attr(current,"AXValue") as? String else{return nil}
+        if !draft.isEmpty {fail("Gemini has a draft; leaving it untouched")}
+        return all.contains(where:{id($0)=="stop_button"}) ? nil : true
+    }) != nil else {fail("Open an idle Gemini chat with an empty input")}
+    shortcut(45) // Command Shift N
+    return waitFor(6,{()->Element? in
+        let all=nodes()
+        guard let e=input(all),(attr(e,"AXValue") as? String) == "",
+              !all.contains(where:{id($0)=="copy-button" || role($0)=="AXHeading"}),
+              ["临时","temporary"].contains(where:str(e,"AXDescription").lowercased().contains) else{return nil}
+        return e
+    }) != nil
+}
+if !startTemporaryChat() {
+    FileHandle.standardError.write(Data("Temporary chat not ready; retrying before input\n".utf8))
+    guard startTemporaryChat() else {fail("Could not start an empty temporary chat")}
+}
 if !profile.isEmpty {selectProfile(profile[0],profile[1])}
 guard let box=input(nodes()),str(box,"AXValue").isEmpty,AXUIElementSetAttributeValue(box,"AXValue" as CFString,question as CFString) == .success else {fail("Cannot write input")}
 guard let send=waitFor(4,{nodes().first{id($0)=="send_button"}}),

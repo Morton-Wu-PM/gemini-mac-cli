@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {parseGenaiRequest,GENAI_PATH} from './node_modules/gemini-mcp-bridge/lib/genai.mjs'
 import {executeProtocolRequest} from './node_modules/gemini-mcp-bridge/lib/translator.mjs'
-import {pack,localTitle} from './prompt.mjs'
+import {pack,localTitle,guardWrites} from './prompt.mjs'
 import {list,profile} from './models.mjs'
 process.umask(0o077)
 const base=homedir()+'/.local/share/gemini-mac-cli'
@@ -37,7 +37,7 @@ const driver=(args,parsed)=>({runPrompt(){
       log('Mac exit',code,'ms',Date.now()-started,'output bytes',Buffer.byteLength(result))
       if(code!==0)return reject(Error('Gemini Mac CLI failed'))
       log('calls',Array.from(result.matchAll(/<client_tool_call [^>]*name="([a-z_]+)"/g),m=>m[1]).join(',')||'-')
-      resolve({text:result.trim(),transport:'mac'})
+      resolve({text:guardWrites(parsed,result.trim()),transport:'mac'})
     })
     child.stdin.end(prompt)
   })
